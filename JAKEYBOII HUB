@@ -1,0 +1,160 @@
+--// SERVICES
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+--// REMOTES
+local TradeEvent = Instance.new("RemoteEvent", ReplicatedStorage)
+TradeEvent.Name = "TradeEvent"
+
+local AdminEvent = Instance.new("RemoteEvent", ReplicatedStorage)
+AdminEvent.Name = "AdminEvent"
+
+--// STORE ITEM (7999 ROBUX AP brainrot placeholder)
+local BrainrotStore = {
+	AP = {
+		Name = "AP Brainrot",
+		Price = 7999
+	}
+}
+
+--// PLAYER DATA STORAGE
+local pendingTrades = {}
+
+--// TRADE SYSTEM (1 MIN DELAY SYSTEM)
+TradeEvent.OnServerEvent:Connect(function(player, targetPlayer, brainrotName)
+	if not targetPlayer or not brainrotName then return end
+
+	-- popup delay system
+	pendingTrades[targetPlayer] = {
+		from = player.Name,
+		item = brainrotName,
+		time = os.time()
+	}
+
+	-- send popup to target player
+	TradeEvent:FireClient(targetPlayer, "Popup", {
+		from = player.Name,
+		item = brainrotName,
+		delay = 60
+	})
+end)
+
+-- after 60 seconds, deliver item
+task.spawn(function()
+	while true do
+		task.wait(5)
+
+		for target, data in pairs(pendingTrades) do
+			if os.time() - data.time >= 60 then
+				-- deliver brainrot
+				TradeEvent:FireClient(target, "Receive", data)
+
+				pendingTrades[target] = nil
+			end
+		end
+	end
+end)
+
+--// ADMIN PANEL (simple toggle actions)
+AdminEvent.OnServerEvent:Connect(function(player, action, value)
+	if action == "GiveBrainrot" then
+		print(player.Name .. " gave brainrot: " .. value)
+	elseif action == "Kick" then
+		local target = Players:FindFirstChild(value)
+		if target then
+			target:Kick("Kicked by admin panel")
+		end
+	end
+end)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+
+local TradeEvent = ReplicatedStorage:WaitForChild("TradeEvent")
+local AdminEvent = ReplicatedStorage:WaitForChild("AdminEvent")
+
+--// UI SETUP
+local gui = script.Parent
+
+local mainFrame = Instance.new("Frame", gui)
+mainFrame.Size = UDim2.new(0.3,0,0.4,0)
+mainFrame.Position = UDim2.new(0.35,0,0.3,0)
+mainFrame.Visible = true
+
+--// SCALE BUTTON (resize UI)
+local scaleBtn = Instance.new("TextButton", mainFrame)
+scaleBtn.Text = "Scale UI"
+scaleBtn.Size = UDim2.new(1,0,0.15,0)
+
+local scaled = false
+scaleBtn.MouseButton1Click:Connect(function()
+	if scaled then
+		mainFrame.Size = UDim2.new(0.3,0,0.4,0)
+	else
+		mainFrame.Size = UDim2.new(0.5,0,0.6,0)
+	end
+	scaled = not scaled
+end)
+
+--// ADMIN PANEL TOGGLE (store button style)
+local adminBtn = Instance.new("TextButton", mainFrame)
+adminBtn.Text = "Admin Panel (Store)"
+adminBtn.Size = UDim2.new(1,0,0.15,0)
+adminBtn.Position = UDim2.new(0,0,0.15,0)
+
+local adminOpen = false
+adminBtn.MouseButton1Click:Connect(function()
+	adminOpen = not adminOpen
+	print("Admin panel toggled:", adminOpen)
+end)
+
+--// TRADE BUTTON (send brainrot)
+local tradeBtn = Instance.new("TextButton", mainFrame)
+tradeBtn.Text = "Send Brainrot"
+tradeBtn.Size = UDim2.new(1,0,0.15,0)
+tradeBtn.Position = UDim2.new(0,0,0.3,0)
+
+tradeBtn.MouseButton1Click:Connect(function()
+	local target = Players:GetPlayers()[2]
+	if target then
+		TradeEvent:FireServer(target, "Ultra Brainrot")
+	end
+end)
+
+--// POPUP SYSTEM (IMPORTANT MESSAGE)
+local popup = Instance.new("Frame", gui)
+popup.Size = UDim2.new(0.4,0,0.25,0)
+popup.Position = UDim2.new(0.3,0,0.35,0)
+popup.Visible = false
+
+local popupText = Instance.new("TextLabel", popup)
+popupText.Size = UDim2.new(1,0,0.7,0)
+popupText.TextScaled = true
+popupText.TextColor3 = Color3.fromRGB(255,255,255)
+
+local okBtn = Instance.new("TextButton", popup)
+okBtn.Size = UDim2.new(1,0,0.3,0)
+okBtn.Position = UDim2.new(0,0,0.7,0)
+okBtn.Text = "OK"
+
+okBtn.BackgroundColor3 = Color3.fromRGB(0,255,0)
+
+okBtn.MouseButton1Click:Connect(function()
+	popup.Visible = false
+end)
+
+--// RECEIVE SERVER EVENTS
+TradeEvent.OnClientEvent:Connect(function(action, data)
+
+	if action == "Popup" then
+		popup.Visible = true
+		popupText.Text =
+			"THE OTHER PLAYER WILL SEE THIS BRAINROT 1 MINUTE LATER DUE TO PLAYER COUNT\n\nFROM: "
+			.. data.from .. "\nITEM: " .. data.item
+
+	elseif action == "Receive" then
+		popup.Visible = true
+		popupText.Text = "YOU RECEIVED: " .. data.item
+	end
+end)
